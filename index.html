@@ -1,0 +1,421 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>登登的元氣出勤日誌</title>
+<style>
+  :root{
+    --ink:#2b2118; --paper:#fff9e8; --leaf:#4fa83d; --leaf-dark:#2f7a2a;
+    --sun:#ffd23f; --berry:#ef5b4c; --sky:#9fdcf5; --water:#2d7fc1; --soil:#8a5a35;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0; color:var(--ink); line-height:1.5;
+    font-family:"jf open 粉圓","Yuanti TC","Microsoft JhengHei",system-ui,sans-serif;
+    background:
+      radial-gradient(rgba(43,33,24,.09) 1.5px, transparent 1.6px) 0 0/14px 14px,
+      linear-gradient(var(--sky) 0, #d9f3c9 420px, #bfe3a0 100%);
+    min-height:100vh;
+  }
+  .wrap{max-width:760px; margin:0 auto; padding:16px 10px 60px}
+  header{text-align:center; margin-bottom:14px}
+  h1{
+    display:inline-block; margin:8px 0; padding:10px 22px; font-size:clamp(22px,6vw,36px);
+    background:var(--sun); border:4px solid var(--ink); border-radius:40px 34px 44px 30px;
+    box-shadow:6px 6px 0 var(--ink); transform:rotate(-1.5deg);
+  }
+  .mascot{display:block; margin:0 auto; width:120px}
+  .bubble{
+    display:inline-block; background:#fff; border:3px solid var(--ink); border-radius:22px;
+    padding:6px 16px; font-weight:700; font-size:14px;
+  }
+  #status{margin-top:8px; font-size:13px; font-weight:700; min-height:20px}
+  #status.err{color:#b3261e}
+  .panel{
+    background:var(--paper); border:4px solid var(--ink); border-radius:24px;
+    box-shadow:7px 7px 0 rgba(43,33,24,.85); padding:12px; margin-bottom:26px;
+  }
+  .panel h2{
+    margin:-2px 0 10px; text-align:center; font-size:22px; color:#fff;
+    background:var(--leaf); border:3px solid var(--ink); border-radius:16px; padding:4px;
+    text-shadow:2px 2px 0 var(--ink);
+  }
+  .panel.next h2{background:var(--water)}
+  .grid{display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:5px}
+  .dow{text-align:center; font-weight:800; font-size:13px}
+  .dow.we, .day.we .num{color:var(--berry)}
+  .day{
+    font:inherit; color:inherit; text-align:left; min-height:84px; padding:3px;
+    background:#fff; border:2.5px solid var(--ink); border-radius:12px 9px 13px 8px;
+    cursor:pointer; display:flex; flex-direction:column; gap:2px; transition:transform .1s;
+  }
+  .day:hover{transform:translateY(-3px) rotate(-1deg); box-shadow:3px 4px 0 var(--ink)}
+  .day:focus-visible, button:focus-visible, select:focus-visible, textarea:focus-visible, input:focus-visible{outline:4px solid var(--water); outline-offset:2px}
+  .day.past{background:#f1ead6}
+  .day.today{background:#fff1a8; border-width:4px}
+  .num{font-weight:800; font-size:14px; display:flex; justify-content:space-between}
+  .tag{
+    display:block; font-size:12px; font-weight:800; text-align:center; white-space:nowrap;
+    border:2px solid var(--ink); border-radius:8px; line-height:1.4; font-variant-numeric:tabular-nums;
+  }
+  .tag.in{background:#c9f0a8}
+  .tag.out{background:#ffc9b8}
+  .legend{display:flex; gap:10px; justify-content:center; margin-bottom:14px; font-size:13px; flex-wrap:wrap}
+  .legend .tag{display:inline-block; padding:0 8px}
+  label{font-weight:800; display:block; margin:8px 0 4px}
+  input[type=date], select, textarea, input[type=text]{
+    width:100%; font:inherit; font-size:16px; padding:8px 10px; background:#fff; color:var(--ink);
+    border:3px solid var(--ink); border-radius:12px;
+  }
+  textarea{min-height:100px; resize:vertical}
+  .btn{
+    font:inherit; font-weight:800; font-size:16px; color:var(--ink); padding:8px 18px; margin-top:10px;
+    background:var(--sun); border:3px solid var(--ink); border-radius:30px; box-shadow:3px 3px 0 var(--ink); cursor:pointer;
+  }
+  .btn:active{transform:translate(3px,3px); box-shadow:none}
+  .btn:disabled{opacity:.5; cursor:wait}
+  .btn.plain{background:#fff}
+  #noteList{list-style:none; padding:0; margin:14px 0 0}
+  #noteList li{
+    background:#fff; border:2.5px solid var(--ink); border-radius:14px; padding:8px 12px; margin-bottom:8px;
+    white-space:pre-wrap; overflow-wrap:anywhere; cursor:pointer;
+  }
+  #noteList b{color:var(--leaf-dark); margin-right:6px}
+  dialog{
+    width:min(360px,92vw); background:var(--paper); color:var(--ink);
+    border:4px solid var(--ink); border-radius:24px; box-shadow:8px 8px 0 var(--ink); padding:18px;
+  }
+  dialog::backdrop{background:rgba(43,33,24,.55)}
+  dialog h3{margin:0; text-align:center; font-size:20px}
+  .row{display:flex; gap:10px; justify-content:flex-end; flex-wrap:wrap}
+  .msg{color:var(--leaf-dark); font-weight:800; min-height:22px; margin:6px 0 0}
+  @media (max-width:520px){
+    .wrap{padding:12px 6px 50px}
+    .panel{padding:8px; border-width:3px}
+    .grid{gap:3px}
+    .day{min-height:76px; padding:2px; border-width:2px}
+    .tag{font-size:11px; border-width:1.5px; letter-spacing:-.3px}
+    .day .pre{display:none}
+  }
+  @media (prefers-reduced-motion:reduce){.day{transition:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <!-- 原創吉祥物：花園小瓢蟲 -->
+    <svg class="mascot" viewBox="0 0 120 80" aria-hidden="true">
+      <g stroke="#2b2118" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round">
+        <path d="M5 72 Q60 56 115 72" fill="none" stroke="#2f7a2a"/>
+        <path d="M30 60 C30 14 90 14 90 60 Z" fill="#ef5b4c"/>
+        <path d="M60 26 V60" fill="none"/>
+        <circle cx="44" cy="46" r="5" fill="#2b2118"/><circle cx="76" cy="46" r="5" fill="#2b2118"/>
+        <circle cx="90" cy="48" r="14" fill="#fff9e8"/>
+        <path d="M86 35 Q83 22 74 20 M96 35 Q101 23 110 23" fill="none"/>
+        <circle cx="87" cy="46" r="2" fill="#2b2118"/><circle cx="96" cy="46" r="2" fill="#2b2118"/>
+        <path d="M86 53 Q91 58 97 53" fill="none"/>
+      </g>
+    </svg>
+    <h1>🌼 登登的元氣出勤日誌 🌱</h1><br>
+    <span class="bubble">點一下日期，記錄入班與放學時間！</span>
+    <div id="status" role="status"></div>
+  </header>
+
+  <div class="legend">
+    <span><span class="tag in">入 08:00</span> 入班</span>
+    <span><span class="tag out">放 17:00</span> 放學</span>
+    <span>📝 有備註</span>
+  </div>
+
+  <main id="calendars"></main>
+
+  <section class="panel">
+    <h2>📝 備註欄</h2>
+    <label for="noteDate">① 先選日期</label>
+    <input type="date" id="noteDate">
+    <label for="noteText">② 再打字敘明（清空後儲存＝刪除）</label>
+    <textarea id="noteText" maxlength="500" placeholder="例如：今天由阿嬤接送"></textarea>
+    <div class="row"><button class="btn" id="noteSave">🌻 儲存備註</button></div>
+    <p class="msg" id="noteMsg"></p>
+    <ul id="noteList"></ul>
+  </section>
+</div>
+
+<dialog id="dlg">
+  <h3 id="dlgTitle"></h3>
+  <label for="selIn">🌱 入班時間</label>
+  <select id="selIn"></select>
+  <label for="selOut">🏠 放學時間</label>
+  <select id="selOut"></select>
+  <p class="msg" id="dlgMsg" style="color:#b3261e"></p>
+  <div class="row">
+    <button class="btn plain" id="dlgCancel">取消</button>
+    <button class="btn" id="dlgSave">儲存</button>
+  </div>
+</dialog>
+
+<script>
+/* ★★★ 只要改這一行：貼上 Google Apps Script 的網頁應用程式網址（結尾是 /exec）★★★ */
+const API_URL = "";
+
+const DEMO = !API_URL;
+const $ = id => document.getElementById(id);
+const pad = n => String(n).padStart(2, "0");
+const WEEK = ["日","一","二","三","四","五","六"];
+
+let records = {};        // { "2026-12-24": {arrive, leave, note} }
+let editing = null;      // 對話框中的日期與原始值
+let noteBase = "";       // 備註欄載入時的原始文字
+let version = 0;         // 避免舊的讀取結果蓋掉剛存的資料
+let shownMonth = "";
+
+/* 一律以台灣時間判斷今天 */
+function today(){
+  return new Intl.DateTimeFormat("en-CA", {timeZone:"Asia/Taipei", year:"numeric", month:"2-digit", day:"2-digit"}).format(new Date());
+}
+function months(){
+  const [y, m] = today().split("-").map(Number);
+  return [0, 1].map(i => {
+    const d = new Date(y, m - 1 + i, 1);
+    return {y: d.getFullYear(), m: d.getMonth() + 1, days: new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate()};
+  });
+}
+function range(){
+  const [a, b] = months();
+  return {from: `${a.y}-${pad(a.m)}-01`, to: `${b.y}-${pad(b.m)}-${pad(b.days)}`};
+}
+function label(date){
+  const [y, m, d] = date.split("-").map(Number);
+  return `${m}月${d}日（${WEEK[new Date(y, m - 1, d).getDay()]}）`;
+}
+
+/* ---------- 畫面 ---------- */
+function el(tag, cls, text){
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== undefined) e.textContent = text;
+  return e;
+}
+
+function render(){
+  const now = today();
+  const focused = document.activeElement?.dataset?.date;
+  $("calendars").replaceChildren(...months().map((mo, i) => {
+    const panel = el("section", "panel" + (i ? " next" : ""));
+    panel.append(el("h2", "", `${i ? "🍄 下個月" : "🌷 本月"}｜${mo.y} 年 ${mo.m} 月`));
+    const grid = el("div", "grid");
+    WEEK.forEach((w, n) => grid.append(el("div", "dow" + (n % 6 ? "" : " we"), w)));
+    for (let k = new Date(mo.y, mo.m - 1, 1).getDay(); k > 0; k--) grid.append(el("div"));
+    for (let d = 1; d <= mo.days; d++){
+      const date = `${mo.y}-${pad(mo.m)}-${pad(d)}`;
+      const r = records[date] || {};
+      const dow = new Date(mo.y, mo.m - 1, d).getDay();
+      const b = el("button", "day" + (dow % 6 ? "" : " we") + (date === now ? " today" : date < now ? " past" : ""));
+      b.type = "button";
+      b.dataset.date = date;
+      b.setAttribute("aria-label", `${label(date)} 入班 ${r.arrive || "未填"} 放學 ${r.leave || "未填"}${r.note ? " 有備註" : ""}`);
+      const num = el("span", "num", d);
+      if (r.note) num.append(el("span", "", "📝"));
+      b.append(num);
+      for (const [f, cls, pre] of [["arrive","in","入 "], ["leave","out","放 "]]){
+        if (!r[f]) continue;
+        const tag = el("span", "tag " + cls);
+        tag.append(el("span", "pre", pre), r[f]);
+        b.append(tag);
+      }
+      b.onclick = () => openDay(date);
+      grid.append(b);
+    }
+    panel.append(grid);
+    return panel;
+  }));
+  if (focused) document.querySelector(`[data-date="${focused}"]`)?.focus();
+  renderNotes();
+}
+
+function renderNotes(){
+  const {from, to} = range();
+  const items = Object.keys(records).filter(d => d >= from && d <= to && records[d].note).sort().map(date => {
+    const li = el("li");
+    li.append(el("b", "", label(date)), document.createTextNode(records[date].note));
+    li.onclick = () => { $("noteDate").value = date; loadNote(); $("noteText").focus(); };
+    return li;
+  });
+  $("noteList").replaceChildren(...items);
+}
+
+/* 換月時自動捲動到新的兩個月 */
+function rollMonths(){
+  const {from, to} = range();
+  $("noteDate").min = from;
+  $("noteDate").max = to;
+  if (from === shownMonth) return false;
+  shownMonth = from;
+  if (!$("noteDate").value || $("noteDate").value < from){ $("noteDate").value = today(); loadNote(); }
+  render();
+  return true;
+}
+
+function status(text, isError){
+  $("status").textContent = text;
+  $("status").className = isError ? "err" : "";
+}
+
+/* ---------- 資料存取 ---------- */
+async function load(){
+  rollMonths();
+  const mine = ++version;
+  const {from, to} = range();
+  try{
+    let data;
+    if (DEMO){
+      data = demoRead();
+    } else {
+      const res = await fetch(`${API_URL}?from=${from}&to=${to}&t=${Date.now()}`);
+      const json = await res.json();
+      if (!json.ok) throw new Error(json.error);
+      data = json.records;
+    }
+    if (mine !== version) return;
+    records = data;
+    render();
+    syncNote();
+    status(DEMO ? "⚠️ 示範模式：資料只存在這台裝置，別人看不到（請先設定 API_URL）"
+                : "🔄 已更新 " + new Date().toLocaleTimeString("zh-TW", {hour12:false}), DEMO);
+  } catch(e){
+    status("讀取失敗，請檢查網路，稍後會自動重試。", true);
+  }
+}
+
+function demoRead(){
+  try { return JSON.parse(localStorage.getItem("dengdeng") || "{}"); } catch(e){ return records; }
+}
+
+/* 只送出有改的欄位；base 是修改前看到的值，用來避免蓋掉別人的更新 */
+async function save(date, patch, base){
+  let result;
+  if (DEMO){
+    const all = demoRead();
+    all[date] = {arrive:"", leave:"", note:"", ...all[date], ...patch};
+    try { localStorage.setItem("dengdeng", JSON.stringify(all)); } catch(e){}
+    result = {ok:true, record:all[date]};
+  } else {
+    let key = "";
+    try { key = localStorage.getItem("dengdengKey") || ""; } catch(e){}
+    for (let i = 0; i < 2; i++){
+      const res = await fetch(API_URL, {
+        method: "POST",
+        headers: {"Content-Type": "text/plain;charset=utf-8"},
+        body: JSON.stringify({date, patch, base, key})
+      });
+      result = await res.json();
+      if (result.error !== "key") break;
+      key = prompt("請輸入老師通行碼：") || "";
+      try { localStorage.setItem("dengdengKey", key); } catch(e){}
+      if (!key) break;
+    }
+  }
+  if (result.record){ version++; records[date] = result.record; render(); }
+  if (!result.ok){
+    throw new Error(result.error === "conflict" ? "剛剛有其他人改過這天，畫面已換成最新內容，請確認後再存一次。"
+                  : result.error === "key" ? "通行碼不正確，尚未儲存。"
+                  : "儲存失敗：" + result.error);
+  }
+}
+
+/* ---------- 時間對話框 ---------- */
+function fillTimes(select){
+  select.append(new Option("— 未填 —", ""));
+  for (let t = 8 * 60; t <= 21 * 60; t += 30){
+    const v = `${pad(Math.floor(t / 60))}:${pad(t % 60)}`;
+    select.append(new Option(v, v));
+  }
+}
+
+function openDay(date){
+  const r = records[date] || {};
+  editing = {date, arrive: r.arrive || "", leave: r.leave || ""};
+  $("dlgTitle").textContent = label(date);
+  $("selIn").value = editing.arrive;
+  $("selOut").value = editing.leave;
+  $("dlgMsg").textContent = "";
+  $("dlg").showModal();
+}
+
+$("dlgCancel").onclick = () => $("dlg").close();
+$("dlgSave").onclick = async () => {
+  const now = {arrive: $("selIn").value, leave: $("selOut").value};
+  if (now.arrive && now.leave && now.leave <= now.arrive){
+    $("dlgMsg").textContent = "放學時間要晚於入班時間喔！";
+    return;
+  }
+  const patch = {}, base = {};
+  for (const f of ["arrive", "leave"]){
+    if (now[f] !== editing[f]){ patch[f] = now[f]; base[f] = editing[f]; }
+  }
+  if (!Object.keys(patch).length){ $("dlg").close(); return; }
+  $("dlgSave").disabled = true;
+  $("dlgMsg").textContent = "儲存中…";
+  try{
+    await save(editing.date, patch, base);
+    $("dlg").close();
+  } catch(e){
+    const r = records[editing.date] || {};
+    editing = {date: editing.date, arrive: r.arrive || "", leave: r.leave || ""};
+    $("selIn").value = editing.arrive;
+    $("selOut").value = editing.leave;
+    $("dlgMsg").textContent = e.message;
+  } finally {
+    $("dlgSave").disabled = false;
+  }
+};
+
+/* ---------- 備註欄 ---------- */
+function loadNote(){
+  noteBase = records[$("noteDate").value]?.note || "";
+  $("noteText").value = noteBase;
+  $("noteMsg").textContent = "";
+}
+/* 自動更新時，不蓋掉正在打的字 */
+function syncNote(){
+  if ($("noteText").value === noteBase){
+    noteBase = records[$("noteDate").value]?.note || "";
+    $("noteText").value = noteBase;
+  }
+}
+$("noteDate").onchange = loadNote;
+$("noteSave").onclick = async () => {
+  const date = $("noteDate").value;
+  const {from, to} = range();
+  if (!date || date < from || date > to){
+    $("noteMsg").textContent = "請選擇本月或下個月的日期。";
+    return;
+  }
+  const text = $("noteText").value.trim();
+  $("noteSave").disabled = true;
+  $("noteMsg").textContent = "儲存中…";
+  try{
+    await save(date, {note: text}, {note: noteBase});
+    noteBase = text;
+    $("noteText").value = text;
+    $("noteMsg").textContent = "✅ 已儲存";
+  } catch(e){
+    const latest = records[date]?.note || "";
+    noteBase = latest;
+    $("noteMsg").textContent = e.message + (latest ? "（目前內容：" + latest + "）" : "");
+  } finally {
+    $("noteSave").disabled = false;
+  }
+};
+
+/* ---------- 啟動：每 30 秒同步一次 ---------- */
+fillTimes($("selIn"));
+fillTimes($("selOut"));
+load();
+setInterval(() => { if (!document.hidden) load(); }, 30000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) load(); });
+</script>
+</body>
+</html>

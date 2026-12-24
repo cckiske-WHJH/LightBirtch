@@ -213,7 +213,7 @@ function render(){
       const num = el("span", "num", d);
       if (r.note) num.append(el("span", "", "📝"));
       b.append(num);
-      for (const [f, cls, pre] of [["arrive","in","入 "], ["leave","out","放 "]]){
+      for (const [f, cls, pre] of [["arrive","in","進班 "], ["leave","out","放學 "]]){
         if (!r[f]) continue;
         const tag = el("span", "tag " + cls);
         tag.append(el("span", "pre", pre), r[f]);

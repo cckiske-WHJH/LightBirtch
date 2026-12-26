@@ -66,8 +66,6 @@
   .check{display:flex; align-items:center; gap:10px; margin-top:12px; padding:8px 12px; background:#d9ccff; border:3px solid var(--ink); border-radius:12px; cursor:pointer}
   .check input{width:22px; height:22px; accent-color:var(--ink)}
   select:disabled{opacity:.4}
-  .legend{display:flex; gap:10px; justify-content:center; margin-bottom:14px; font-size:13px; flex-wrap:wrap}
-  .legend .tag{display:inline-block; padding:0 8px}
   label{font-weight:800; display:block; margin:8px 0 4px}
   input[type=date], select, textarea, input[type=text]{
     width:100%; font:inherit; font-size:16px; padding:8px 10px; background:#fff; color:var(--ink);
@@ -126,8 +124,6 @@
     <span class="bubble">點一下日期，記錄入班與放學時間！</span>
     <div id="status" role="status"></div>
   </header>
-
-
 
   <main id="calendars"></main>
 
@@ -287,7 +283,7 @@ async function load(){
     render();
     syncNote();
     status(DEMO ? "⚠️ 示範模式：資料只存在這台裝置，別人看不到（請先設定 API_URL）"
-                : "🔄 已更新 " + new Date().toLocaleString("zh-TW", {timeZone:"Asia/Taipei", hourCycle:"h23", year:"numeric", month:"2-digit", day:"2-digit", hour:"2-digit", minute:"2-digit", second:"2-digit"})), DEMO);
+                : "🔄 已更新 " + new Date().toLocaleString("zh-TW", {timeZone:"Asia/Taipei", hourCycle:"h23", year:"numeric", month:"2-digit", day:"2-digit", hour:"2-digit", minute:"2-digit", second:"2-digit"}), DEMO);
   } catch(e){
     status("讀取失敗，請檢查網路，稍後會自動重試。", true);
   }

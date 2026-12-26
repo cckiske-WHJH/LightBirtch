@@ -62,6 +62,10 @@
   }
   .tag.in{background:#c9f0a8}
   .tag.out{background:#ffc9b8}
+  .tag.off{background:#d9ccff}
+  .check{display:flex; align-items:center; gap:10px; margin-top:12px; padding:8px 12px; background:#d9ccff; border:3px solid var(--ink); border-radius:12px; cursor:pointer}
+  .check input{width:22px; height:22px; accent-color:var(--ink)}
+  select:disabled{opacity:.4}
   .legend{display:flex; gap:10px; justify-content:center; margin-bottom:14px; font-size:13px; flex-wrap:wrap}
   .legend .tag{display:inline-block; padding:0 8px}
   label{font-weight:800; display:block; margin:8px 0 4px}
@@ -119,9 +123,16 @@
       </g>
     </svg>
     <h1>🌼 登登的元氣出勤日誌 🌱</h1><br>
-    <span class="bubble">點一下日期，編輯入班與放學時間！</span>
+    <span class="bubble">點一下日期，記錄入班與放學時間！</span>
     <div id="status" role="status"></div>
   </header>
+
+  <div class="legend">
+    <span><span class="tag in">入 08:00</span> 入班</span>
+    <span><span class="tag out">放 17:00</span> 放學</span>
+    <span><span class="tag off">請假</span></span>
+    <span>📝 有備註</span>
+  </div>
 
   <main id="calendars"></main>
 
@@ -139,6 +150,7 @@
 
 <dialog id="dlg">
   <h3 id="dlgTitle"></h3>
+  <label class="check"><input type="checkbox" id="chkOff"> 🛌 請假</label>
   <label for="selIn">🌱 入班時間</label>
   <select id="selIn"></select>
   <label for="selOut">🏠 放學時間</label>
@@ -152,12 +164,13 @@
 
 <script>
 /* ★★★ 只要改這一行：貼上 Google Apps Script 的網頁應用程式網址（結尾是 /exec）★★★ */
-const API_URL = "https://script.google.com/macros/s/AKfycbxAFFRyfcrqc89BR-8BMbiVLuMiZhpDdz30m7gVyqwayvhhqNgBPKnmfCK73iU9gdPtdg/exec";
+const API_URL = "";
 
 const DEMO = !API_URL;
 const $ = id => document.getElementById(id);
 const pad = n => String(n).padStart(2, "0");
 const WEEK = ["日","一","二","三","四","五","六"];
+const OFF = "請假";        // 請假時記在「入班」欄
 
 let records = {};        // { "2026-12-24": {arrive, leave, note} }
 let editing = null;      // 對話框中的日期與原始值
@@ -209,16 +222,18 @@ function render(){
       const b = el("button", "day" + (dow % 6 ? "" : " we") + (date === now ? " today" : date < now ? " past" : ""));
       b.type = "button";
       b.dataset.date = date;
-      b.setAttribute("aria-label", `${label(date)} 入班 ${r.arrive || "未填"} 放學 ${r.leave || "未填"}${r.note ? " 有備註" : ""}`);
+      const off = r.arrive === OFF;
+      b.setAttribute("aria-label", `${label(date)} ${off ? OFF : `入班 ${r.arrive || "未填"} 放學 ${r.leave || "未填"}`}${r.note ? " 有備註" : ""}`);
       const num = el("span", "num", d);
       if (r.note) num.append(el("span", "", "📝"));
       b.append(num);
-      for (const [f, cls, pre] of [["arrive","in","進班 "], ["leave","out","放學 "]]){
-        if (!r[f]) continue;
+      for (const [f, cls, pre] of [["arrive","in","入 "], ["leave","out","放 "]]){
+        if (!r[f] || off) continue;
         const tag = el("span", "tag " + cls);
         tag.append(el("span", "pre", pre), r[f]);
         b.append(tag);
       }
+      if (off) b.append(el("span", "tag off", OFF));
       b.onclick = () => openDay(date);
       grid.append(b);
     }
@@ -320,9 +335,9 @@ async function save(date, patch, base){
 }
 
 /* ---------- 時間對話框 ---------- */
-function fillTimes(select){
+function fillTimes(select, start){
   select.append(new Option("— 未填 —", ""));
-  for (let t = 8 * 60; t <= 21 * 60; t += 30){
+  for (let t = start; t <= 21 * 60; t += 30){
     const v = `${pad(Math.floor(t / 60))}:${pad(t % 60)}`;
     select.append(new Option(v, v));
   }
@@ -332,15 +347,26 @@ function openDay(date){
   const r = records[date] || {};
   editing = {date, arrive: r.arrive || "", leave: r.leave || ""};
   $("dlgTitle").textContent = label(date);
-  $("selIn").value = editing.arrive;
-  $("selOut").value = editing.leave;
+  showTimes();
   $("dlgMsg").textContent = "";
   $("dlg").showModal();
 }
 
+function showTimes(){
+  const off = editing.arrive === OFF;
+  $("chkOff").checked = off;
+  $("selIn").value = off ? "" : editing.arrive;
+  $("selOut").value = off ? "" : editing.leave;
+  syncOff();
+}
+function syncOff(){
+  $("selIn").disabled = $("selOut").disabled = $("chkOff").checked;
+}
+$("chkOff").onchange = syncOff;
+
 $("dlgCancel").onclick = () => $("dlg").close();
 $("dlgSave").onclick = async () => {
-  const now = {arrive: $("selIn").value, leave: $("selOut").value};
+  const now = $("chkOff").checked ? {arrive: OFF, leave: ""} : {arrive: $("selIn").value, leave: $("selOut").value};
   if (now.arrive && now.leave && now.leave <= now.arrive){
     $("dlgMsg").textContent = "放學時間要晚於入班時間喔！";
     return;
@@ -358,8 +384,7 @@ $("dlgSave").onclick = async () => {
   } catch(e){
     const r = records[editing.date] || {};
     editing = {date: editing.date, arrive: r.arrive || "", leave: r.leave || ""};
-    $("selIn").value = editing.arrive;
-    $("selOut").value = editing.leave;
+    showTimes();
     $("dlgMsg").textContent = e.message;
   } finally {
     $("dlgSave").disabled = false;
@@ -405,8 +430,8 @@ $("noteSave").onclick = async () => {
 };
 
 /* ---------- 啟動：每 30 秒同步一次 ---------- */
-fillTimes($("selIn"));
-fillTimes($("selOut"));
+fillTimes($("selIn"), 7 * 60 + 30);   // 入班從 07:30 起
+fillTimes($("selOut"), 8 * 60);      // 放學從 08:00 起
 load();
 setInterval(() => { if (!document.hidden) load(); }, 30000);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) load(); });

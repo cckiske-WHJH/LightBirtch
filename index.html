@@ -33,6 +33,9 @@
   }
   #status{margin-top:8px; font-size:13px; font-weight:700; min-height:20px}
   #status.err{color:#b3261e}
+  #lastEdit:not(:empty){display:inline-block; margin-top:6px; padding:6px 14px; background:#fff; border:3px solid var(--ink); border-radius:16px; font-size:14px; font-weight:800}
+  .privacy{font-size:12px; margin:6px 0 0}
+  .meta{font-size:13px; margin:10px 0 0}
   .panel{
     background:var(--paper); border:4px solid var(--ink); border-radius:24px;
     box-shadow:7px 7px 0 rgba(43,33,24,.85); padding:12px; margin-bottom:26px;
@@ -123,6 +126,8 @@
     <h1>🌼 登登的元氣出勤日誌 🌱</h1><br>
     <span class="bubble">點一下日期，記錄入班與放學時間！</span>
     <div id="status" role="status"></div>
+    <div id="lastEdit"></div>
+    <p class="privacy">儲存時會記錄時間與裝置（類型、品牌、系統版本），知道網址的人都看得到。</p>
   </header>
 
   <main id="calendars"></main>
@@ -146,6 +151,7 @@
   <select id="selIn"></select>
   <label for="selOut">🏠 放學時間</label>
   <select id="selOut"></select>
+  <p class="meta" id="dlgMeta"></p>
   <p class="msg" id="dlgMsg" style="color:#b3261e"></p>
   <div class="row">
     <button class="btn plain" id="dlgCancel">取消</button>
@@ -163,7 +169,8 @@ const pad = n => String(n).padStart(2, "0");
 const WEEK = ["日","一","二","三","四","五","六"];
 const OFF = "請假";        // 請假時記在「入班」欄
 
-let records = {};        // { "2026-12-24": {arrive, leave, note} }
+let records = {};        // { "2026-12-24": {arrive, leave, note, updated, device, place} }
+let lastEdit = null;     // 整份日誌最後一次編輯
 let editing = null;      // 對話框中的日期與原始值
 let noteBase = "";       // 備註欄載入時的原始文字
 let version = 0;         // 避免舊的讀取結果蓋掉剛存的資料
@@ -187,6 +194,53 @@ function range(){
 function label(date){
   const [y, m, d] = date.split("-").map(Number);
   return `${m}月${d}日（${WEEK[new Date(y, m - 1, d).getDay()]}）`;
+}
+
+/* ---------- 編輯者資訊 ---------- */
+function formatTime(value){
+  const d = new Date(value);
+  return isNaN(d) ? "" : d.toLocaleString("zh-TW", {timeZone:"Asia/Taipei", hourCycle:"h23", year:"numeric", month:"2-digit", day:"2-digit", hour:"2-digit", minute:"2-digit"});
+}
+function deviceName(){
+  const ua = navigator.userAgent;
+  if (/iPad|Tablet/i.test(ua) || (/Android/i.test(ua) && !/Mobile/i.test(ua)) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)) return "平板";
+  if (/iPhone|Android.*Mobile/i.test(ua)) return "手機";
+  if (/Windows/.test(ua)) return "Windows 電腦";
+  if (/CrOS/.test(ua)) return "Chromebook";
+  if (/Macintosh/.test(ua)) return "Mac 電腦";
+  return "其他裝置";
+}
+/* 手機、平板再加上品牌與系統版本；讀不到就只顯示類型 */
+async function deviceDetail(){
+  const kind = deviceName();
+  if (kind !== "手機" && kind !== "平板") return kind;
+  const ua = navigator.userAgent;
+  let info = [];
+  if (/iPhone|iPad|Macintosh/.test(ua)){
+    // Safari 26 起 UA 裡的 iOS 版本固定停在 18，要改看 Safari 版本
+    const safari = +(ua.match(/Version\/(\d+)/)?.[1] || 0);
+    const os = +(ua.match(/OS (\d+)_/)?.[1] || 0);
+    const ver = safari >= 26 ? safari : (safari || /CriOS|FxiOS/.test(ua) || os !== 18) ? os || safari : 0;
+    info = ["Apple " + (kind === "平板" ? "iPad" : "iPhone"), (kind === "平板" ? "iPadOS" : "iOS") + (ver ? " " + ver : "")];
+  } else if (/Android/.test(ua)){
+    let model = "", ver = "";
+    try{
+      const h = await navigator.userAgentData.getHighEntropyValues(["model","platformVersion"]);
+      model = h.model || "";
+      ver = parseInt(h.platformVersion) || "";
+    } catch(e){}
+    if (/^Pixel/.test(model)) model = "Google " + model;
+    else if (/^SM-/.test(model)) model = "Samsung " + model;
+    info = [model, "Android" + (ver ? " " + ver : "")].filter(Boolean);
+  }
+  const text = info.join("・").replace(/[^\w .\-・\u4e00-\u9fff]/g, "").slice(0, 50);
+  return text ? `${kind}（${text}）` : kind;
+}
+function describe(r){
+  return [formatTime(r.updated), r.device || "裝置未記錄"].join("｜");
+}
+function renderLastEdit(){
+  $("lastEdit").textContent = lastEdit?.updated ? `✏️ 最後編輯：${describe(lastEdit)}（${label(lastEdit.date)}的紀錄）` : "";
 }
 
 /* ---------- 畫面 ---------- */
@@ -233,6 +287,7 @@ function render(){
   }));
   if (focused) document.querySelector(`[data-date="${focused}"]`)?.focus();
   renderNotes();
+  renderLastEdit();
 }
 
 function renderNotes(){
@@ -277,13 +332,16 @@ async function load(){
       const json = await res.json();
       if (!json.ok) throw new Error(json.error);
       data = json.records;
+      if (mine === version) lastEdit = json.lastEdit || null;
     }
     if (mine !== version) return;
     records = data;
     render();
     syncNote();
+    const oldServer = !DEMO && lastEdit && !lastEdit.updated;
     status(DEMO ? "⚠️ 示範模式：資料只存在這台裝置，別人看不到（請先設定 API_URL）"
-                : "🔄 已更新 " + new Date().toLocaleString("zh-TW", {timeZone:"Asia/Taipei", hourCycle:"h23", year:"numeric", month:"2-digit", day:"2-digit", hour:"2-digit", minute:"2-digit", second:"2-digit"}), DEMO);
+         : oldServer ? "⚠️ 後台還是舊版，請更新 Code.gs 並部署新版本"
+         : "🔄 已更新 " + new Date().toLocaleString("zh-TW", {timeZone:"Asia/Taipei", hourCycle:"h23", year:"numeric", month:"2-digit", day:"2-digit", hour:"2-digit", minute:"2-digit", second:"2-digit"}), DEMO || oldServer);
   } catch(e){
     status("讀取失敗，請檢查網路，稍後會自動重試。", true);
   }
@@ -304,11 +362,12 @@ async function save(date, patch, base){
   } else {
     let key = "";
     try { key = localStorage.getItem("dengdengKey") || ""; } catch(e){}
+    const device = await deviceDetail();
     for (let i = 0; i < 2; i++){
       const res = await fetch(API_URL, {
         method: "POST",
         headers: {"Content-Type": "text/plain;charset=utf-8"},
-        body: JSON.stringify({date, patch, base, key})
+        body: JSON.stringify({date, patch, base, key, device})
       });
       result = await res.json();
       if (result.error !== "key") break;
@@ -317,7 +376,12 @@ async function save(date, patch, base){
       if (!key) break;
     }
   }
-  if (result.record){ version++; records[date] = result.record; render(); }
+  if (result.record){
+    version++;
+    records[date] = result.record;
+    if (result.ok && result.record.updated) lastEdit = {date, ...result.record};
+    render();
+  }
   if (!result.ok){
     throw new Error(result.error === "conflict" ? "剛剛有其他人改過這天，畫面已換成最新內容，請確認後再存一次。"
                   : result.error === "key" ? "通行碼不正確，尚未儲存。"
@@ -339,6 +403,7 @@ function openDay(date){
   editing = {date, arrive: r.arrive || "", leave: r.leave || ""};
   $("dlgTitle").textContent = label(date);
   showTimes();
+  $("dlgMeta").textContent = r.updated ? "這天最後編輯：" + describe(r) : "";
   $("dlgMsg").textContent = "";
   $("dlg").showModal();
 }

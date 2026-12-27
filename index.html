@@ -31,10 +31,9 @@
     display:inline-block; background:#fff; border:3px solid var(--ink); border-radius:22px;
     padding:6px 16px; font-weight:700; font-size:14px;
   }
-  #status{margin-top:8px; font-size:13px; font-weight:700; min-height:20px}
+  #status{margin-top:8px; font-size:13px; font-weight:700}
   #status.err{color:#b3261e}
   #lastEdit:not(:empty){display:inline-block; margin-top:6px; padding:6px 14px; background:#fff; border:3px solid var(--ink); border-radius:16px; font-size:14px; font-weight:800}
-  .privacy{font-size:12px; margin:6px 0 0}
   .meta{font-size:13px; margin:10px 0 0}
   .panel{
     background:var(--paper); border:4px solid var(--ink); border-radius:24px;
@@ -127,7 +126,6 @@
     <span class="bubble">點一下日期，記錄入班與放學時間！</span>
     <div id="status" role="status"></div>
     <div id="lastEdit"></div>
-    <p class="privacy">儲存時會記錄。</p>
   </header>
 
   <main id="calendars"></main>
@@ -341,7 +339,7 @@ async function load(){
     const oldServer = !DEMO && lastEdit && !lastEdit.updated;
     status(DEMO ? "⚠️ 示範模式：資料只存在這台裝置，別人看不到（請先設定 API_URL）"
          : oldServer ? "⚠️ 後台還是舊版，請更新 Code.gs 並部署新版本"
-         : "🔄 已更新 " + new Date().toLocaleString("zh-TW", {timeZone:"Asia/Taipei", hourCycle:"h23", year:"numeric", month:"2-digit", day:"2-digit", hour:"2-digit", minute:"2-digit", second:"2-digit"}), DEMO || oldServer);
+         : "", DEMO || oldServer);
   } catch(e){
     status("讀取失敗，請檢查網路，稍後會自動重試。", true);
   }
